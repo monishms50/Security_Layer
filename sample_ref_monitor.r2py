@@ -16,106 +16,34 @@ FUNC = "func"
 OBJC = "objc"
 
 
-def base_exists(filename):
-    """Return True if the base name (filename or any version) exists in listfiles()."""
-    base_name, junk = name_version_seperator(filename)
-    files = listfiles()
-    for i in files:
-        base, junk = name_version_seperator(i)
-        if base == base_name:
-            return True
-    return False
-
-def getLatestVersionNumber(base_name):
-    """Returns the highest version number of files that start with base_name.
-    'report' → if report, report.v1, report.v2 exist, returns 2
-    """
-    max_version = 0
-    for i in listfiles():
-        base, ver = name_version_seperator(i)
-        if base == base_name:
-            # If no version number, treat as v0
-            ver = ver or 0
-            if ver > max_version:
-                max_version = ver
-    return max_version
-
-def name_version_seperator(filename):
-    """
-    If filename ends with .v<digits>, return (base_name, version_int).
-    Otherwise return (filename, None).
-    Example: "foo.txt.v2" -> ("foo.txt", 2)
-    """
-    # Find the last occurrence of ".v"
-    if not isinstance(filename, str):
-        return (filename, None)
-
-    idx = filename.rfind(".v")
-    if idx == -1:
-        return (filename, None)
-
-    base = filename[:idx]
-    suffix = filename[idx+2:]
-
-    if suffix.isdigit() and base:
-        return (base, int(suffix))
-
-    return (filename, 0)
-
-
 class VMFile():
     def __init__(self, filename, create):
     # If a file with the same 'filename' already exists, this creates a new version 'filename.v1'.
     # (Incomplete: does not handle further versions like v2, v3, etc.)
-        validate_filename(filename)
-        self.isopen = True
         if create:
-            
-            if base_exists(filename):
-                # Gettting the current latest version. Setting the current latest_version and the new version variables
-                latest_version = getLatestVersionNumber(filename)
-                new_version = latest_version + 1
-
-                # Copy the contents of old file to a temp_content_store
+            if filename in listfiles():
+                # File exists → create version 1
                 prev_file = openfile(filename, False)
-                old_content = prev_file.readat(None, 0)
-                prev_file.close()
+                content = prev_file.readat(None, 0)
 
-                # Create a new file with the new version number and copy the old contents. File not closed 
-                base_name, trash = name_version_seperator(filename)
-                newfilename = f"{base_name}.v{new_version}"
-                self.version = new_version
-                self.filename = newfilename
-                self.VMfile = openfile(newfilename, True)
-                self.VMfile.writeat(old_content, 0)
+                new_name = filename + ".v1"
+                self.VMfile = openfile(new_name, True)
+                self.VMfile.writeat(content, 0)
             else:
                 # File doesn't exist → create filename
-                self.version = 0
-                self.filename = filename
                 self.VMfile = openfile(filename, True)
         else:
             # Open existing file normally
-            self.version = 0
-            self.filename = filename
             self.VMfile = openfile(filename, False)
 
     def readat(self, num_bytes, offset):
-        if self.isopen:
-            return self.VMfile.readat(num_bytes, offset)
+        return self.VMfile.readat(num_bytes, offset)
 
     def writeat(self, data, offset):
-        if self.isopen:    
-            base, junk = name_version_seperator(self.filename)
-            if self.version < getLatestVersionNumber():
-                raise Exception(f"Cannot write: '{self.filename}.v{self.version}' is not the latest version (v{latest}).")
-            else:
-                return self.VMfile.writeat(data, offset)
+        return self.VMfile.writeat(data, offset)
 
     def close(self):
-        if self.isopen:    
-            self.isopen = False
-            self.VMfile.close()
-        return true
+        return self.VMfile.close()
 
 
 def LPopenfile(filename, create):
@@ -158,7 +86,7 @@ CHILD_CONTEXT_DEF["listfiles"] = {
     TYPE: FUNC,
     ARGS: None,
     EXCP: Exception,
-    RETURN: [str],
+    RETURN: list,
     TARGET: LPlistfiles
 }
 

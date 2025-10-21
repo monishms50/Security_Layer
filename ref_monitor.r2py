@@ -26,6 +26,8 @@ def base_exists(filename):
             return True
     return False
 
+
+
 def getLatestVersionNumber(base_name):
     """Returns the highest version number of files that start with base_name.
     'report' → if report, report.v1, report.v2 exist, returns 2
@@ -62,15 +64,27 @@ def name_version_seperator(filename):
 
     return (filename, 0)
 
+def validate_filenameiscorrect(filename, create):
+    """
+    Rules:If create==True, filename must NOT have a version suffix (.vN)
+    Example allowed: "testfile.v2" "False"; "testfile" "False"; "testfile" "True"
+    Example blocked: "testfile.v2" "True"
+    So, If create==True and version is not none->[output of name_version_seperator() function when the version doesn't exist], then the action must be blocked.
+    """
+    base, ver = name_version_seperator(filename)
+    if create and ver is not None:
+        raise Exception("openfile('base.vn', True) is Forbidden OR This Version doesn't exist yet:\n Manual creation of versioned filenames is forbidden.\n Example allowed:\n'testfile.v2', False\n 'testfile', False\n 'testfile', True\n Example blocked:\n  'testfile.v2', True")
+    # otherwise allowed
+    return True
+
+
 
 class VMFile():
     def __init__(self, filename, create):
     # If a file with the same 'filename' already exists, this creates a new version 'filename.v1'.
-    # (Incomplete: does not handle further versions like v2, v3, etc.)
-        validate_filename(filename)
+        validate_filenameiscorrect(filename,create)
         self.isopen = True
         if create:
-            
             if base_exists(filename):
                 # Gettting the current latest version. Setting the current latest_version and the new version variables
                 latest_version = getLatestVersionNumber(filename)
@@ -83,7 +97,11 @@ class VMFile():
 
                 # Create a new file with the new version number and copy the old contents. File not closed 
                 base_name, trash = name_version_seperator(filename)
-                newfilename = f"{base_name}.v{new_version}"
+                
+                #Below syntax was python3 version of formatted strings. Changed it to python2 version.
+                #newfilename = f"{base_name}.v{new_version}"
+                newfilename = "{}.v{}".format(base_name, new_version)
+
                 self.version = new_version
                 self.filename = newfilename
                 self.VMfile = openfile(newfilename, True)
@@ -106,8 +124,10 @@ class VMFile():
     def writeat(self, data, offset):
         if self.isopen:    
             base, junk = name_version_seperator(self.filename)
-            if self.version < getLatestVersionNumber():
-                raise Exception(f"Cannot write: '{self.filename}.v{self.version}' is not the latest version (v{latest}).")
+            if self.version < getLatestVersionNumber(self.filename):
+                #Below syntax was python3 version of formatted strings. Changed it to python2 version.
+                #raise Exception(f"Cannot write: '{self.filename}.v{self.version}' is not the latest version (v{latest}).")
+                raise Exception("Cannot write: '%s.v%d' is not the latest version (v%d)." % (self.filename, self.version, latest))
             else:
                 return self.VMfile.writeat(data, offset)
 
@@ -115,7 +135,7 @@ class VMFile():
         if self.isopen:    
             self.isopen = False
             self.VMfile.close()
-        return true
+        return True
 
 
 def LPopenfile(filename, create):
