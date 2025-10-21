@@ -1,0 +1,4 @@
+# minimal repy test (no output required)
+def main():
+    print("hello world")
+    return True
